@@ -7,6 +7,7 @@ import qs.Ui
 import "../engine/Sun.js" as Sun
 import "../engine/Astro.js" as Astro
 import "Location.js" as Location
+import "Zone.js" as Zone
 import "../engine/Places.js" as Places
 import "../engine/Moon.js" as Moon
 
@@ -51,18 +52,24 @@ Panel {
   // the state dir. weather.json has no zone, so a home set from Omarchy's
   // Weather picker, or found by geo.omarchy.org, uses this machine's zone.
   property var homeZone: null
-  property var homeOffsetSeconds: null
+  // Sun.offsetSchedule's arguments for that zone; null until they are read.
+  property var homeChanges: null
   readonly property bool zoneMatches: !!homeZone && Location.hasCoordinates(location)
     && Math.abs(homeZone.latitude - location.latitude) < 0.0001
     && Math.abs(homeZone.longitude - location.longitude) < 0.0001
   onZoneMatchesChanged: probeOffset()
   onHomeZoneChanged: probeOffset()
 
+  // The clock's offset at an instant, so a time beyond a clock change is
+  // labeled as it will show then: the picked place's, else this machine's.
+  readonly property var offsetAt: zoneMatches && homeChanges
+    ? Sun.offsetSchedule.apply(null, homeChanges)
+    : Astro.machineOffsetSeconds
+
   // Yesterday through the day after tomorrow, in the place's clock time.
   // Recomputed with nowMs; it is a few dozen trig calls.
   readonly property var report: Location.hasCoordinates(location)
-    ? Astro.localReport(location.latitude, location.longitude, nowMs,
-                        zoneMatches && homeOffsetSeconds !== null ? homeOffsetSeconds : undefined)
+    ? Astro.localReport(location.latitude, location.longitude, nowMs, offsetAt)
     : null
 
   // The location editor, as in Omarchy's Weather: click the place, search,
@@ -83,7 +90,32 @@ Panel {
   readonly property string label: nextEvent ? (nextEvent.kind === "sunrise" ? "\ue34c" : "\ue34d") : "\uf185"
   readonly property string tooltip: nextEvent
     ? Sun.tooltip(nextEvent, nowMs)
-    : ""
+    : polarText
+
+  // Polar night and midnight sun, when there is no wave to draw. Hours before
+  // the first sunrise back, there is one today: say when instead.
+  readonly property string polarText: {
+    if (!report || sunCurve) return ""
+    if (nextEvent && Sun.locationDay(nextEvent.at, offsetAt) === Sun.locationDay(nowMs, offsetAt))
+      return Sun.tooltip(nextEvent, nowMs)
+    return Astro.sunIsUp(location.latitude, location.longitude, nowMs) ? "Sun up all day" : "No sunrise today"
+  }
+
+  // Back to finding the place, by ✕ here, on another monitor or in Weather:
+  // look now, not at the next check.
+  property bool placeWasSet: false
+  onConfiguredLocationChanged: {
+    var auto = Location.isAutoLocation(configuredLocation)
+    if (auto && placeWasSet) lookAgain.restart()
+    placeWasSet = !auto
+  }
+  // A moment later, as weather.json can read as empty while a new place is
+  // being written to it.
+  Timer {
+    id: lookAgain
+    interval: 250
+    onTriggered: if (Location.isAutoLocation(root.configuredLocation)) root.detectLocation()
+  }
 
   onLocationChanged: {
     if (!Location.hasCoordinates(location) && location.name !== "" && geocodedLocation.name !== location.name)
@@ -100,6 +132,7 @@ Panel {
   function open() {
     root.controller.show()
     locationFile.reload()
+    probeOffset()
     root.nowMs = Date.now()
   }
   function openFromHotkey() { open() }
@@ -168,23 +201,25 @@ Panel {
     viewSaveProc.running = true
   }
 
-  readonly property var restingSun: Sun.daylightCurve(report, nowMs)
-  readonly property double sunSpan: restingSun ? restingSun.windowEnd - restingSun.windowStart : 0
+  readonly property var restingWindow: Sun.chartWindow(report, nowMs, 0)
+  readonly property double sunSpan: restingWindow ? restingWindow.windowEnd - restingWindow.windowStart : 0
   readonly property var sunCurve: Sun.daylightCurve(report, nowMs, shift * sunSpan)
-  readonly property int offset: report ? report.utc_offset_seconds : 0
 
-  // The moon's rises and sets share the sun chart's window. They are found
-  // once an hour over the scrub's reach; the wave follows drags.
+  // The moon's rises and sets share the sun chart's window, which is there
+  // in polar night and midnight sun too. They are found once an hour over the
+  // scrub's reach; the wave follows drags.
   readonly property double hourMs: Math.floor(nowMs / 3600000) * 3600000
+  onHourMsChanged: probeOffset()
   readonly property var moonEvents: Location.hasCoordinates(location)
     ? Moon.moonEvents(location.latitude, location.longitude, hourMs - Moon.EVENT_PAD_MS, hourMs + Moon.EVENT_PAD_MS)
     : []
   readonly property var moonCurve: {
-    if (!sunCurve || !report) return null
-    var zone = offset
+    var win = Sun.chartWindow(report, nowMs, shift * sunSpan)
+    if (!win) return null
+    var zone = offsetAt
     var now = nowMs
     return Moon.moonCurve(location.latitude, location.longitude, moonEvents,
-                          sunCurve.windowStart, sunCurve.windowEnd, now,
+                          win.windowStart, win.windowEnd, now,
                           function(ms) { return Sun.clockFromMs(ms, zone) },
                           function(ms) { return Sun.relativeWhen(ms - now, ms > now) })
   }
@@ -193,16 +228,16 @@ Panel {
   // an hour; the wave follows drags.
   readonly property var principalPhases: Moon.principalPhases(hourMs - Moon.PHASE_PAD_MS, hourMs + Moon.PHASE_PAD_MS)
   readonly property var cycleCurve: {
-    var zone = offset
+    var zone = offsetAt
     var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
     return Moon.cycleCurve(nowMs, shift * Moon.SYNODIC_MS, principalPhases, function(ms) {
-      var d = new Date(ms + zone * 1000)
+      var d = new Date(ms + zone(ms) * 1000)
       return months[d.getUTCMonth()] + " " + d.getUTCDate()
     })
   }
 
   readonly property var noon: Location.hasCoordinates(location) && report
-    ? Astro.nextNoon(location.latitude, location.longitude, nowMs, offset)
+    ? Astro.nextNoon(location.latitude, location.longitude, nowMs, offsetAt)
     : null
   readonly property var lunarNoon: Location.hasCoordinates(location)
     ? Moon.nextTransit(Math.floor(nowMs / 60000) * 60000, location.latitude, location.longitude)
@@ -210,13 +245,13 @@ Panel {
 
   readonly property string sunLine: {
     if (!report) return ""
-    if (mode === 1) return Sun.changeLine(noon)
-    return Sun.nowLine("Solar", noon ? noon.noonMs : null, nowMs, offset, alt)
+    if (mode === 1 && sunCurve) return Sun.changeLine(noon)
+    return Sun.nowLine("Solar", noon ? noon.noonMs : null, nowMs, offsetAt, alt)
   }
 
   readonly property string moonLine: mode === 1
     ? Moon.cycleLine(Moon.phase(nowMs).illumination, principalPhases, nowMs)
-    : Sun.nowLine("Lunar", lunarNoon, nowMs, offset, alt)
+    : Sun.nowLine("Lunar", lunarNoon, nowMs, offsetAt, alt)
 
   function close() {
     cancelEditingLocation()
@@ -278,9 +313,10 @@ Panel {
   }
 
   function probeOffset() {
-    if (!zoneMatches) { homeOffsetSeconds = null; return }
-    var command = Places.offsetCommand(homeZone.zone)
+    if (!zoneMatches) { homeChanges = null; return }
+    var command = Zone.changesCommand(homeZone.zone, Date.now())
     if (command.length === 0 || offsetProc.running) return
+    offsetProc.pendingZone = homeZone.zone
     offsetProc.command = command
     offsetProc.running = true
   }
@@ -305,6 +341,7 @@ Panel {
   function refresh() {
     locationFile.reload()
     if (Location.isAutoLocation(configuredLocation)) detectLocation()
+    probeOffset()
     root.nowMs = Date.now()
   }
 
@@ -404,17 +441,25 @@ Panel {
 
   Process {
     id: offsetProc
+    property string pendingZone: ""
     stdout: StdioCollector {
       waitForEnd: true
-      onStreamFinished: root.homeOffsetSeconds = Places.parseOffset(text)
+      onStreamFinished: {
+        if (!root.zoneMatches) return
+        if (root.homeZone.zone !== offsetProc.pendingZone) { Qt.callLater(root.probeOffset); return }
+        var changes = Zone.parseChanges(text)
+        if (changes && JSON.stringify(changes) !== JSON.stringify(root.homeChanges)) root.homeChanges = changes
+      }
     }
   }
 
+  // Watched, because the popup on another monitor writes it too.
   property FileView zoneFile: FileView {
     path: root.stateDir + "/zone.json"
-    watchChanges: false
+    watchChanges: true
     atomicWrites: true
     printErrors: false
+    onFileChanged: reload()
     onLoaded: {
       try {
         var z = JSON.parse(text())
@@ -457,10 +502,7 @@ Panel {
     running: true
     repeat: true
     triggeredOnStart: true
-    onTriggered: {
-      if (Location.isAutoLocation(root.configuredLocation)) root.detectLocation()
-      root.probeOffset()
-    }
+    onTriggered: if (Location.isAutoLocation(root.configuredLocation)) root.detectLocation()
   }
 
   // Often enough that the icon and labels flip at sunrise and sunset.
@@ -749,9 +791,26 @@ Panel {
           width: parent.width
           spacing: Style.space(6)
           readonly property var curve: moon ? (root.mode === 1 ? root.cycleCurve : root.moonCurve) : root.sunCurve
-          visible: !!root.report && !!curve
+          visible: !!root.report
+
+          // As tall as the chart, so switching to the moon doesn't jump.
+          Item {
+            visible: !viewBlock.curve
+            width: parent.width
+            height: Style.space(104)
+
+            Text {
+              anchors.centerIn: parent
+              textFormat: Text.PlainText
+              text: root.polarText
+              color: root.bar.foreground
+              font.family: root.bar.fontFamily
+              font.pixelSize: Style.font.body
+            }
+          }
 
           HorizonChart {
+            visible: !!viewBlock.curve
             width: parent.width
             curve: viewBlock.curve
             heightAt: viewBlock.moon ? Moon.sampledHeight : Sun.solarHeight

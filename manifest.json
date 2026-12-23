@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.novemberfork.hippiewidgets",
   "name": "Hippie Widgets",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "author": "Matt Carter",
   "description": "Sunrise and sunset icon. The popup draws the day as a wave crossing the horizon",
   "kinds": [
