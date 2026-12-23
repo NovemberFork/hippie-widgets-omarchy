@@ -62,7 +62,7 @@ It reads the same place as Omarchy's Weather widget, `~/.local/state/omarchy/set
 - `engine/Moon.js`: the moon's position, rises and sets, and phase, offline.
 - `engine/Astro.js`: the sun's position and each day's sunrise and sunset, offline.
 - `engine/Sun.js`: sunrise/sunset instants in the location's zone, the wave's height, the labels.
-- `omarchy/Location.js`: reading `weather.json`, adapted from `omarchy.weather` (MIT, see `LICENSE`).
+- `omarchy/Location.js`: reading `weather.json`, adapted from `omarchy.weather` (MIT, see `LICENSE.omarchy`).
 - `omarchy/Zone.js`: when a picked place's clocks change.
 - `engine/Places.js`, `engine/cities.json`: city search, offline and online, and zone offsets (`cities.json` is `omarchy.elsewhen`'s, MIT).
 
@@ -97,4 +97,6 @@ node engine/test/zones.js
 
 ## License
 
-MIT, see `LICENSE`. It began as a clone of Omarchy's own weather widget.
+[PolyForm Shield 1.0.0](LICENSE). You can read, use and change it for anything, including at work, except to provide something that competes with Hippie Widgets, paid or free. That makes it source available, not open source. Versions from before December 23, 2026 were MIT and stay so.
+
+It began as a clone of Omarchy's own weather widget. What it took from Omarchy stays under the MIT license in `LICENSE.omarchy`.

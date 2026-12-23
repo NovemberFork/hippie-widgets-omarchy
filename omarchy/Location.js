@@ -3,7 +3,7 @@
 // omarchy-weather-location), so setting a place in the stock Weather popup
 // moves the sun too. With nothing set, geo.omarchy.org answers in the same
 // {"name", "latitude", "longitude"} shape. Adapted from omarchy.weather's
-// Model.js (MIT, see LICENSE).
+// Model.js (MIT, see LICENSE.omarchy).
 
 var UNSET = { name: "", latitude: null, longitude: null }
 
