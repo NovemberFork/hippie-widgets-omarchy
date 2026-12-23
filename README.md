@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/NovemberFork/hippie-widgets/main/brand/icon.svg" width="112" alt="A sun in a headband and dark glasses, not smiling">
+
 # Hippie Widgets for Omarchy
 
 The sun and the moon as a wave crossing the horizon, from Omarchy's bar.
