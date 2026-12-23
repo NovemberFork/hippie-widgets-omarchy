@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Copies engine/ from NovemberFork/hippie-widgets, where it is worked on, and
+# notes the commit it came from in engine/VERSION. It is a copy, not a git
+# submodule, because `omarchy plugin add` doesn't fetch submodules.
+#
+#   tools/update-engine            the latest
+#   tools/update-engine <commit>   a branch, tag or commit
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [[ -n $(git status --porcelain -- engine) ]]; then
+  echo "engine/ has changes that aren't committed; they would be lost." >&2
+  exit 1
+fi
+
+from=$(mktemp -d)
+trap 'rm -rf "$from"' EXIT
+git clone --quiet --filter=blob:none --no-checkout "${ENGINE_REPO:-https://github.com/NovemberFork/hippie-widgets}" "$from"
+commit=$(git -C "$from" rev-parse --verify --quiet "origin/${1:-main}^{commit}" || git -C "$from" rev-parse --verify "${1:-main}^{commit}")
+git -C "$from" checkout --quiet "$commit" -- engine
+
+for test in "$from"/engine/test/*.js; do node "$test"; done
+rm -r engine
+cp -R "$from/engine" engine
+echo "$commit" > engine/VERSION
+git --no-pager diff --stat -- engine
+echo "engine/ is now at ${commit:0:7}."

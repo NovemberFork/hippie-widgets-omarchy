@@ -1,17 +1,12 @@
-# Hippie Widgets
+# Hippie Widgets for Omarchy
 
-The sun and the moon as a wave crossing the horizon, on Android, the Mac and Omarchy.
-
-One repo, three shells, one engine. `engine/` is the astronomy (sun, moon, places). `omarchy/` is the bar widget. `apple/` is the Mac menu bar app. `android/` is the Android home-screen widget. `manifest.json` stays at the root, so Omarchy still installs this repo as a plugin.
-
-## Omarchy
+The sun and the moon as a wave crossing the horizon, from Omarchy's bar.
 
 ```bash
-omarchy plugin add https://github.com/NovemberFork/hippie-widgets
+omarchy plugin add https://github.com/NovemberFork/hippie-widgets-omarchy
 ```
 
-
-Solar Clock (`io.novemberfork.hippiewidgets`), a standalone Omarchy bar widget for sunrise and sunset. It sits beside the stock `omarchy.weather` widget instead of replacing it, so Omarchy updates to Weather arrive untouched and nothing here needs syncing.
+`io.novemberfork.hippiewidgets` is a standalone Omarchy bar widget for sunrise and sunset. It sits beside the stock `omarchy.weather` widget instead of replacing it, so Omarchy updates to Weather arrive untouched and nothing here needs syncing.
 
 The bar icon is the sunrise or sunset glyph for whichever comes next; hover for the time and how soon. Click opens the popup, middle-click refetches.
 
@@ -76,53 +71,22 @@ Temporary code to delete when Omarchy fixes the underlying bug.
 
 `refreshMinutes` on the widget's `shell.json` entry: how often to re-check where you are while no place is set. Default 60, minimum 10.
 
+## The engine
+
+`engine/` is a copy. It is worked on in [hippie-widgets](https://github.com/NovemberFork/hippie-widgets), beside the Android and Mac apps that share it, and `engine/VERSION` is the commit this copy came from. Make changes there, then bring them here, which runs its tests first:
+
 ```bash
+tools/update-engine
+```
+
+The tests run on their own too:
+
+```bash
+node test/location.js
 node engine/test/sun.js
 node engine/test/moon-speed.js
 ```
 
-## Mac
+## License
 
-The menu bar app draws the same chart from `engine/` through JavaScriptCore. Click the icon for the panel. Click the wave to switch views, right-click the first view for the ago/until line, and drag or scroll to scrub; it eases back to now. Right-click the icon to refresh location or quit.
-
-macOS 14 or later. The Swift command line tools are enough; Xcode is not required. If `swift` is missing, run `xcode-select --install`.
-
-```bash
-git clone https://github.com/NovemberFork/hippie-widgets
-cd hippie-widgets
-./apple/run.sh
-```
-
-That builds a release app, installs it at `/Applications/Hippie Widgets.app`, and opens it. Quit from the icon's menu. Open Hippie Widgets from Applications or Spotlight to start it again. It does not add itself to Login Items.
-
-On macOS 26 and later the icon stays hidden until you allow it: System Settings → Menu Bar → Allow in the Menu Bar → Hippie Widgets. Right-click the icon and choose Settings to open that pane again, or to hide the icon. Opening Hippie Widgets from Applications or Spotlight also opens Settings.
-
-The desktop widgets are inside the same app. Right-click the desktop, choose Edit Widgets, and add Sun, Moon, or Moon Phase. Each uses the same place and stays on that picture. They show a snapshot and do not scrub.
-
-A picked city is kept in `~/Library/Application Support/Hippie Widgets/`. While the place is automatic, the app uses this Mac's location and time zone.
-
-## Android
-
-A home-screen widget and a small app, running the same `engine/` scripts in Rhino (a JavaScript engine in plain Java). `android/core` holds the engine bridge and what each view shows, ported from the Mac app's model; its tests check Rhino gives Node's exact answers. `android/app` draws the card into a picture for the widget, and has a screen for designing looks that also works as the clock where a launcher can't hold widgets.
-
-On the widget, tap the wave to step through the views that are on, tap ☀ or ☾ to switch between the sun and the moon (when both are on), and tap the place to open the app on that widget's look. A tap changes only the widget tapped. It redraws every 15 minutes, on each tap, and when the clock or time zone changes. It does not scrub.
-
-A look is a saved design: a name, a place, a style, and what it shows. That last is a list: the sun and the moon, each with its own list of views and a line under the wave that can have the time, a fact such as solar noon, both or neither. Everything in the lists can be turned off (one always stays on) or dragged into another order, and a widget opens on whatever is first. It is stored as one line of text (`core/Sky.kt`), and a sky added in a later version starts off in looks already made. Make as many as you like in the app and use any of them for any widget: a see-through sun on the home screen, a solid moon on the lock screen, a second city beside home. Placing a widget asks which look to use. To change it later, use the launcher's own edit button if it has one, or remove the widget and add it again. Editing a look redraws every widget using it.
-
-A look's place comes from an offline list of about 238,000 towns, typed coordinates, or the device's location. The app has no internet permission. The towns are from [GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), cut down by `android/tools/build-towns.py`. Its style sets a theme (Plain, or one of twelve in `core/Theme.kt`), the background (solid, smoked, glass or none), font, text size, text color (unless a theme is on its own solid card), and whether the wave is shaded. Phone colour uses the colours Android 12 and later make from the wallpaper. Auto colour follows dark mode on a solid card, and the home screen's wallpaper on a see-through one. Android doesn't say what is behind a widget on the lock screen, so for a see-through one there, choose White or Black.
-
-GitHub Actions builds the APK (`.github/workflows/android.yml`): Android's resource compiler has no ARM Linux build, so it can't be built on an Asahi machine. Each push touching `android/` or `engine/` runs the core tests and uploads `hippie-widgets-debug-apk`. Builds are signed with one debug key from the `ANDROID_DEBUG_KEYSTORE` secret, so each installs over the last; the log prints the certificate.
-
-```bash
-run=$(gh run list --workflow android.yml --limit 1 --json databaseId --jq '.[0].databaseId')
-gh run download "$run" -n hippie-widgets-debug-apk -D /tmp/hippie-widgets-apk
-adb install -r /tmp/hippie-widgets-apk/app-debug.apk
-```
-
-The core tests run anywhere with Java 17 or later, no Android SDK needed:
-
-```bash
-cd android && ./gradlew -PcoreOnly :core:test
-```
-
-The launcher must be able to hold widgets. On a Daylight DC-1, Sol's own home screen can't; Nova, Pro Launcher or the built-in Launcher3 can.
+MIT, see `LICENSE`. It began as a clone of Omarchy's own weather widget.
