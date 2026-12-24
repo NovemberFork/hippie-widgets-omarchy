@@ -1,4 +1,4 @@
-<img src="https://raw.githubusercontent.com/NovemberFork/hippie-widgets/main/brand/icon.svg" width="112" alt="A sun in a headband and dark glasses, not smiling">
+<img src="https://raw.githubusercontent.com/NovemberFork/hippie-widgets/main/brand/icon.svg" width="112" alt="A sun in sunset-colored glasses, not smiling">
 
 # Hippie Widgets for Omarchy
 
@@ -18,7 +18,7 @@ From sunrise onward the view is this morning through tomorrow morning. Before su
 
 ## Offline
 
-Sunrise and sunset are computed on this machine (`engine/Astro.js`, the solar maths from Omarchy's Elsewhen widget), to within a minute of published tables. Clock times follow the place's own time zone when it was picked here, else this machine's, and a time beyond a clock change is given as the clocks will show it then. Nothing is fetched to draw the wave.
+Sunrise and sunset are computed on this machine (`engine/Astro.js`, by the method in Jean Meeus's *Astronomical Algorithms*), to within a minute of published tables. Clock times follow the place's own time zone when it was picked here, else this machine's, and a time beyond a clock change is given as the clocks will show it then. Nothing is fetched to draw the wave.
 
 Where the sun doesn't rise or set that day, the popup says `No sunrise today` or `Sun up all day` instead of drawing a wave, and so does the hover text when no sunrise or sunset is near. The moon's views carry on as usual.
 
@@ -46,7 +46,7 @@ Dragging works on every view: the rise-and-set waves slide by hours, the lunar c
 
 ## Changing the place
 
-It works like Omarchy's Weather: click the pinned place name (or press Return) and type a city. The offline list (Omarchy Elsewhen's `cities.json`, about 75 cities) answers at once; online, Open-Meteo's geocoder adds every other town. Pick one with ↑/↓ and Return, or click it. That runs `omarchy-weather-location --set`, the same command Weather's picker runs, so Weather and Sun always show the same place. ✕, or Return on an empty search, goes back to finding the place automatically, and looks it up right then.
+It works like Omarchy's Weather: click the pinned place name (or press Return) and type a city. The offline list (`engine/cities.json`, about 800 cities) answers at once; online, Open-Meteo's geocoder adds every other town. Pick one with ↑/↓ and Return, or click it. That runs `omarchy-weather-location --set`, the same command Weather's picker runs, so Weather and Sun always show the same place. ✕, or Return on an empty search, goes back to finding the place automatically, and looks it up right then.
 
 A city picked here also keeps its time zone (`~/.local/state/hippie-widgets/zone.json`), so its sunrise and sunset show in its own clock time; its clock changes come from `zdump` and this machine's tzdata, offline, and are read again each hour and whenever the popup opens. A place set from Weather's picker, or found automatically, shows in this machine's zone.
 
@@ -64,7 +64,7 @@ It reads the same place as Omarchy's Weather widget, `~/.local/state/omarchy/set
 - `engine/Sun.js`: sunrise/sunset instants in the location's zone, the wave's height, the labels.
 - `omarchy/Location.js`: reading `weather.json`, adapted from `omarchy.weather` (MIT, see `LICENSE.omarchy`).
 - `omarchy/Zone.js`: when a picked place's clocks change.
-- `engine/Places.js`, `engine/cities.json`: city search, offline and online, and zone offsets (`cities.json` is `omarchy.elsewhen`'s, MIT).
+- `engine/Places.js`, `engine/cities.json`: city search, offline and online, and zone offsets (`cities.json` is made from [GeoNames](https://www.geonames.org), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
 ## Workarounds
 
